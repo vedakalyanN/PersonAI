@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Jarvis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #000000;
+    --surface:   #0a0a0a;
+    --surface2:  #111111;
+    --border:    #1a1a1a;
+    --accent:    #00ff88;
+    --accent2:   #0088ff;
+    --accent3:   #ff4488;
+    --text:      #e8e8e8;
+    --text-dim:  #555;
+    --text-mid:  #888;
+    --red:       #ff3344;
+    --gold:      #ffaa00;
+    --radius:    16px;
+    --font:      'Syne', sans-serif;
+    --mono:      'JetBrains Mono', monospace;
+    --safe-top:  env(safe-area-inset-top, 0px);
+    --safe-bot:  env(safe-area-inset-bottom, 0px);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Layout ── */
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  /* ── Header ── */
+  .header {
+    padding: calc(var(--safe-top) + 16px) 20px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .header-right { display:flex; gap:8px; align-items:center; }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  .status-dot.offline { background: var(--red); animation: none; }
+
+  @keyframes pulse {
+    0%,100% { opacity:1; box-shadow: 0 0 0 0 rgba(0,255,136,0.4); }
+    50%      { opacity:0.7; box-shadow: 0 0 0 6px rgba(0,255,136,0); }
+  }
+
+  .icon-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-mid);
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    transition: all 0.15s;
+  }
+  .icon-btn:hover, .icon-btn:active { background: var(--border); color: var(--text); }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    padding: 12px 20px;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabs::-webkit-scrollbar { display:none; }
+
+  .tab {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    border: 1px solid var(--border);
+    color: var(--text-mid);
+    background: transparent;
+    transition: all 0.2s;
+    font-family: var(--font);
+  }
+  .tab.active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+  }
+
+  /* ── Panels ── */
+  .panel { display:none; flex:1; overflow:hidden; flex-direction:column; }
+  .panel.active { display:flex; }
+
+  /* ── Chat ── */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .message {
+    display: flex;
+    gap: 10px;
+    animation: fadeUp 0.25s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(8px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  .message.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    display: flex; align-items:center; justify-content:center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .avatar.jarvis { background: linear-gradient(135deg, #001a0d, #003322); border: 1px solid var(--accent); color: var(--accent); font-weight:700; font-size:11px; }
+  .avatar.user   { background: var(--surface2); border: 1px solid var(--border); }
+
+  .bubble {
+    max-width: 75%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .bubble.jarvis {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px 14px 14px 14px;
+    color: var(--text);
+  }
+  .bubble.user {
+    background: var(--accent);
+    color: #000;
+    border-radius: 14px 4px 14px 14px;
+    font-weight: 500;
+  }
+
+  .bubble .meta {
+    font-size: 10px;
+    font-family: var(--mono);
+    margin-top: 6px;
+    opacity: 0.5;
+    display: flex;
+    gap: 8px;
+  }
+
+  .tier-badge {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-family: var(--mono);
+    font-weight: 500;
+  }
+  .tier-ZERO  { background: #001a08; color: var(--accent); }
+  .tier-ONE   { background: #000d1a; color: var(--accent2); }
+  .tier-TWO   { background: #1a0d00; color: var(--gold); }
+  .tier-THREE { background: #1a0008; color: var(--accent3); }
+
+  /* Interrupt message */
+  .interrupt-bubble {
+    background: linear-gradient(135deg, #1a0a00, #0a0a00);
+    border: 1px solid var(--gold);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--gold);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    animation: fadeUp 0.25s ease;
+  }
+
+  /* Typing indicator */
+  .typing {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px 14px 14px 14px;
+    width: fit-content;
+  }
+  .typing span {
+    width: 6px; height: 6px;
+    background: var(--text-dim);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%,60%,100% { transform:translateY(0); }
+    30%          { transform:translateY(-6px); background: var(--accent); }
+  }
+
+  /* ── Input bar ── */
+  .input-bar {
+    padding: 12px 16px calc(var(--safe-bot) + 12px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  .input-wrap {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    display: flex;
+    align-items: flex-end;
+    padding: 4px 4px 4px 16px;
+    transition: border-color 0.2s;
+  }
+  .input-wrap:focus-within { border-color: var(--accent); }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    resize: none;
+    min-height: 28px;
+    max-height: 100px;
+    line-height: 1.5;
+    padding: 4px 0;
+  }
+  textarea::placeholder { color: var(--text-dim); }
+
+  .send-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items:center; justify-content:center;
+    color: #000;
+    font-size: 16px;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .send-btn:hover { transform: scale(1.05); }
+  .send-btn:active { transform: scale(0.95); }
+  .send-btn:disabled { background: var(--border); color: var(--text-dim); cursor:default; transform:none; }
+
+  .voice-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: flex; align-items:center; justify-content:center;
+    color: var(--text-mid);
+    font-size: 18px;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .voice-btn.recording {
+    background: var(--red);
+    border-color: var(--red);
+    color: white;
+    animation: pulse-red 1s infinite;
+  }
+  @keyframes pulse-red {
+    0%,100% { box-shadow: 0 0 0 0 rgba(255,51,68,0.4); }
+    50%      { box-shadow: 0 0 0 8px rgba(255,51,68,0); }
+  }
+
+  /* ── Memory Panel ── */
+  .panel-inner {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+  .stat-card .val {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-card .lbl {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .memory-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 8px;
+    transition: border-color 0.2s;
+  }
+  .memory-item:hover { border-color: var(--accent); }
+
+  .memory-expert {
+    font-size: 10px;
+    font-family: var(--mono);
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-bottom: 6px;
+  }
+  .exp-professional { background: #001a08; color: var(--accent); }
+  .exp-relationship  { background: #000d1a; color: var(--accent2); }
+  .exp-decision      { background: #1a0d00; color: var(--gold); }
+  .exp-world         { background: #0d001a; color: #aa88ff; }
+  .exp-habit         { background: #1a1a00; color: #ccff00; }
+  .exp-emotional     { background: #1a0008; color: var(--accent3); }
+  .exp-peak          { background: #1a0a00; color: var(--gold); border: 1px solid var(--gold); }
+
+  .memory-content { font-size: 13px; line-height: 1.5; color: var(--text); }
+  .retention-bar {
+    height: 2px;
+    background: var(--border);
+    border-radius: 1px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+  .retention-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 1px;
+    transition: width 0.5s ease;
+  }
+
+  .search-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    outline: none;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  /* ── Status Panel ── */
+  .model-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .model-name {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .model-meta {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text-mid);
+    display: flex;
+    gap: 12px;
+  }
+  .model-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    background: var(--border);
+    color: var(--text-mid);
+    display: inline-block;
+    margin-bottom: 8px;
+  }
+
+  .connector-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .connector-name {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .connector-status {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: #001a08;
+    color: var(--accent);
+  }
+
+  .add-connector-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: var(--font);
+    font-size: 13px;
+    transition: all 0.2s;
+    margin-top: 4px;
+  }
+  .add-connector-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Dream panel */
+  .dream-card {
+    background: linear-gradient(135deg, #050510, #000);
+    border: 1px solid #1a1a3a;
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .dream-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #8888ff;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dream-insight {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-mid);
+    font-family: var(--mono);
+    padding-left: 12px;
+    border-left: 2px solid #8888ff;
+    margin-top: 8px;
+  }
+
+  /* Progress ring */
+  .clone-ring {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 0;
+  }
+  .ring-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    font-family: var(--mono);
+  }
+
+  /* ── Toasts ── */
+  .toast-container {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 90%;
+    max-width: 400px;
+  }
+  .toast {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-size: 13px;
+    animation: slideDown 0.3s ease;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .toast.success { border-color: var(--accent); }
+  .toast.error   { border-color: var(--red); }
+  @keyframes slideDown {
+    from { opacity:0; transform:translateY(-10px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">JARVIS</div>
+    <div class="header-right">
+      <div class="status-dot" id="statusDot" title="Connected"></div>
+      <button class="icon-btn" onclick="showBrief()" title="Morning Brief">☀</button>
+      <button class="icon-btn" onclick="switchTab('status')" title="Settings">⚙</button>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('chat')">Chat</button>
+    <button class="tab" onclick="switchTab('memory')">Memory</button>
+    <button class="tab" onclick="switchTab('dream')">Dream</button>
+    <button class="tab" onclick="switchTab('connectors')">Services</button>
+    <button class="tab" onclick="switchTab('status')">Status</button>
+  </div>
+
+  <!-- Chat Panel -->
+  <div class="panel active" id="panel-chat">
+    <div class="messages" id="messages">
+      <div class="message">
+        <div class="avatar jarvis">J</div>
+        <div class="bubble jarvis">
+          Hi. I'm Jarvis — your personal AI OS.<br><br>
+          I remember everything across sessions, learn from every conversation, and get smarter while you sleep.<br><br>
+          What's on your mind?
+          <div class="meta"><span>boot</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Voice input">🎤</button>
+      <div class="input-wrap">
+        <textarea id="input" placeholder="Ask Jarvis anything..." rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">↑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Memory Panel -->
+  <div class="panel" id="panel-memory">
+    <div class="panel-inner">
+      <div class="section-title">Memory Stats</div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="val" id="memTotal" style="color:var(--accent)">—</div>
+          <div class="lbl">stored memories</div>
+        </div>
+        <div class="stat-card">
+          <div class="val" id="memPeople" style="color:var(--accent2)">—</div>
+          <div class="lbl">people known</div>
+        </div>
+        <div class="stat-card">
+          <div class="val" id="memDecisions" style="color:var(--gold)">—</div>
+          <div class="lbl">decisions logged</div>
+        </div>
+        <div class="stat-card">
+          <div class="val" id="memLearnings" style="color:var(--accent3)">—</div>
+          <div class="lbl">learnings applied</div>
+        </div>
+      </div>
+
+      <div class="section-title">Search Memory</div>
+      <input type="text" class="search-input" id="memSearch"
+             placeholder="Search your memories..."
+             oninput="searchMemory(this.value)">
+
+      <div id="memoryList"></div>
+    </div>
+  </div>
+
+  <!-- Dream Panel -->
+  <div class="panel" id="panel-dream">
+    <div class="panel-inner">
+      <div class="section-title">Dream Cycles</div>
+
+      <div class="dream-card">
+        <div class="dream-title">💤 Offline Consolidation</div>
+        <div style="font-size:13px;color:var(--text-mid);line-height:1.6">
+          Every night at 3am, Jarvis replays your day's experiences,
+          finds patterns, generates synthetic scenarios, and writes
+          learnings back — exactly like human sleep consolidation.
+        </div>
+      </div>
+
+      <div class="section-title">Last Dream</div>
+      <div id="lastDream">
+        <div class="dream-card">
+          <div class="dream-title">🌙 No dreams yet</div>
+          <div style="font-size:13px;color:var(--text-dim)">First dream cycle runs tonight at 3am.</div>
+        </div>
+      </div>
+
+      <div class="section-title" style="margin-top:20px">Clone Layer</div>
+      <div id="cloneStatus">
+        <div class="dream-card">
+          <div class="dream-title">🧬 Building your clone</div>
+          <div style="font-size:13px;color:var(--text-dim);line-height:1.6" id="cloneMsg">
+            Loading clone status...
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connectors Panel -->
+  <div class="panel" id="panel-connectors">
+    <div class="panel-inner">
+      <div class="section-title">Connected Services</div>
+      <div id="connectorList">
+        <div style="color:var(--text-dim);font-size:13px">Loading...</div>
+      </div>
+      <button class="add-connector-btn" onclick="promptConnect()">+ Connect a service</button>
+    </div>
+  </div>
+
+  <!-- Status Panel -->
+  <div class="panel" id="panel-status">
+    <div class="panel-inner">
+      <div class="section-title">Active Models</div>
+      <div id="modelCards">
+        <div style="color:var(--text-dim);font-size:13px">Loading...</div>
+      </div>
+
+      <div class="section-title" style="margin-top:20px">Switch Model</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px" id="modelPills"></div>
+
+      <div class="section-title">System</div>
+      <div class="model-card">
+        <div style="font-family:var(--mono);font-size:12px;color:var(--text-mid);line-height:2">
+          <div>Last response: <span id="latency" style="color:var(--accent)">—</span></div>
+          <div>Ollama: <span id="ollamaStatus">—</span></div>
+          <div>User: <span id="userName" style="color:var(--accent)">—</span></div>
+          <div>API: <span id="apiUrl" style="color:var(--text-dim)">localhost:8000</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toasts"></div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+const API = 'http://localhost:8000';
+let isRecording = false;
+let mediaRecorder = null;
+let audioChunks = [];
+let currentTab = 'chat';
+let searchDebounce = null;
+let statusInterval = null;
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const tabs = ['chat','memory','dream','connectors','status'];
+    t.classList.toggle('active', tabs[i] === tab);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  currentTab = tab;
+
+  if (tab === 'memory')     loadMemoryStats();
+  if (tab === 'status')     loadStatus();
+  if (tab === 'connectors') loadConnectors();
+  if (tab === 'dream')      loadDreamStatus();
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+async function sendMessage(text) {
+  const input = document.getElementById('input');
+  const msg   = text || input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  document.getElementById('sendBtn').disabled = true;
+
+  addMessage('user', msg);
+  const typing = addTyping();
+
+  try {
+    const res  = await fetch(`${API}/chat`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({message: msg}),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({detail: res.statusText}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    typing.remove();
+    addMessage('jarvis', data.response, {
+      tier: data.tier,
+      latency: data.latency_ms,
+      emotion: data.emotion,
+    });
+
+    // Update latency display
+    document.getElementById('latency').textContent = `${data.latency_ms}ms`;
+    document.getElementById('statusDot').className = 'status-dot';
+
+  } catch(e) {
+    typing.remove();
+    const isOffline = e.message.includes('fetch') || e.message.includes('Failed');
+    addMessage('jarvis',
+      isOffline
+        ? "Can't reach Jarvis API. Make sure the server is running: python api.py"
+        : `Something went wrong: ${e.message}`,
+      {tier: 'ERROR'}
+    );
+    document.getElementById('statusDot').className = 'status-dot offline';
+    toast(isOffline ? 'API offline' : e.message, 'error');
+  }
+
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function addMessage(role, text, meta = {}) {
+  const msgs = document.getElementById('messages');
+
+  // Check for interrupt pattern
+  if (role === 'jarvis' && text.includes('\n\n(By the way —')) {
+    const parts = text.split('\n\n(By the way —');
+    text = parts[0];
+    const interrupt = parts[1]?.replace(')','').trim();
+    if (interrupt) {
+      const intEl = document.createElement('div');
+      intEl.className = 'interrupt-bubble';
+      intEl.innerHTML = `⚡ ${interrupt}`;
+      msgs.appendChild(intEl);
+    }
+  }
+
+  const wrap = document.createElement('div');
+  wrap.className = `message ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = `avatar ${role}`;
+  avatar.textContent = role === 'jarvis' ? 'J' : '👤';
+
+  const bubble = document.createElement('div');
+  bubble.className = `bubble ${role}`;
+  bubble.textContent = text;
+
+  if (meta.tier || meta.latency) {
+    const metaEl = document.createElement('div');
+    metaEl.className = 'meta';
+    if (meta.tier) {
+      const badge = document.createElement('span');
+      badge.className = `tier-badge tier-${meta.tier}`;
+      badge.textContent = meta.tier;
+      metaEl.appendChild(badge);
+    }
+    if (meta.latency) {
+      const lat = document.createElement('span');
+      lat.textContent = `${meta.latency}ms`;
+      metaEl.appendChild(lat);
+    }
+    if (meta.emotion?.label && meta.emotion.label !== 'flat') {
+      const em = document.createElement('span');
+      em.textContent = meta.emotion.label;
+      metaEl.appendChild(em);
+    }
+    bubble.appendChild(metaEl);
+  }
+
+  wrap.appendChild(avatar);
+  wrap.appendChild(bubble);
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+function addTyping() {
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'message';
+  wrap.innerHTML = `
+    <div class="avatar jarvis">J</div>
+    <div class="typing"><span></span><span></span><span></span></div>
+  `;
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+// ── Voice ─────────────────────────────────────────────────────────────────────
+async function toggleVoice() {
+  const btn = document.getElementById('voiceBtn');
+  if (!isRecording) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+      mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+      mediaRecorder.onstop = async () => {
+        const blob = new Blob(audioChunks, {type: 'audio/wav'});
+        const form = new FormData();
+        form.append('audio', blob, 'recording.wav');
+        try {
+          const res  = await fetch(`${API}/voice`, {method:'POST', body:form});
+          const data = await res.json();
+          if (data.transcribed) {
+            addMessage('user', data.transcribed);
+            addMessage('jarvis', data.response, {tier: data.tier, latency: data.latency_ms});
+          }
+        } catch(e) {
+          toast('Voice processing failed', 'error');
+        }
+        stream.getTracks().forEach(t => t.stop());
+      };
+      mediaRecorder.start();
+      isRecording = true;
+      btn.classList.add('recording');
+      btn.textContent = '⏹';
+    } catch(e) {
+      toast('Microphone access denied', 'error');
+    }
+  } else {
+    mediaRecorder.stop();
+    isRecording = false;
+    btn.classList.remove('recording');
+    btn.textContent = '🎤';
+  }
+}
+
+// ── Morning Brief ─────────────────────────────────────────────────────────────
+async function showBrief() {
+  switchTab('chat');
+  addMessage('user', 'Morning brief');
+  const typing = addTyping();
+  try {
+    const res  = await fetch(`${API}/brief`);
+    const data = await res.json();
+    typing.remove();
+    addMessage('jarvis', data.brief);
+  } catch(e) {
+    typing.remove();
+    addMessage('jarvis', "Can't load brief — API offline.");
+  }
+}
+
+// ── Memory Panel ──────────────────────────────────────────────────────────────
+async function loadMemoryStats() {
+  try {
+    const res  = await fetch(`${API}/memory/stats`);
+    const data = await res.json();
+    document.getElementById('memTotal').textContent     = data.warm || 0;
+    document.getElementById('memPeople').textContent    = data.people || 0;
+    document.getElementById('memDecisions').textContent = data.decisions || 0;
+    document.getElementById('memLearnings').textContent = data.learnings || 0;
+  } catch(e) {}
+  renderMemoryList([]);
+}
+
+async function searchMemory(q) {
+  clearTimeout(searchDebounce);
+  if (!q) { renderMemoryList([]); return; }
+  searchDebounce = setTimeout(async () => {
+    try {
+      const res  = await fetch(`${API}/memory/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      renderMemoryList(data.results || []);
+    } catch(e) {}
+  }, 300);
+}
+
+function renderMemoryList(items) {
+  const el = document.getElementById('memoryList');
+  if (!items.length) { el.innerHTML = ''; return; }
+  el.innerHTML = items.map(m => `
+    <div class="memory-item">
+      <span class="memory-expert exp-${m.expert}">${m.expert}</span>
+      <div class="memory-content">${m.content}</div>
+      <div class="retention-bar">
+        <div class="retention-fill" style="width:${(m.retention||0)*100}%"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Dream Panel ───────────────────────────────────────────────────────────────
+async function loadDreamStatus() {
+  try {
+    const res  = await fetch(`${API}/status`);
+    const data = await res.json();
+
+    // Clone status
+    const clone = data.clone || {};
+    document.getElementById('cloneMsg').textContent = clone.message || 'Loading...';
+
+    // Dream last run (from audit)
+    const auditRes  = await fetch(`${API}/audit`);
+    const auditData = await auditRes.json();
+    const dreamLogs = (auditData.log || '')
+      .split('\n')
+      .filter(l => l.includes('dream'))
+      .slice(-1);
+
+    if (dreamLogs.length) {
+      try {
+        const d = JSON.parse(dreamLogs[0]);
+        document.getElementById('lastDream').innerHTML = `
+          <div class="dream-card">
+            <div class="dream-title">🌙 Dream ${d.dream_id || '—'}</div>
+            <div style="font-family:var(--mono);font-size:12px;color:var(--text-mid);line-height:2">
+              <div>Experiences: ${d.experiences||0}</div>
+              <div>Scenarios:   ${d.scenarios||0}</div>
+              <div>Learnings:   ${d.learnings||0}</div>
+            </div>
+            ${(d.insights||[]).map(i => `<div class="dream-insight">${i}</div>`).join('')}
+          </div>`;
+      } catch(e) {}
+    }
+  } catch(e) {}
+}
+
+// ── Connectors Panel ──────────────────────────────────────────────────────────
+async function loadConnectors() {
+  try {
+    const res  = await fetch(`${API}/connectors`);
+    const data = await res.json();
+    const el   = document.getElementById('connectorList');
+
+    if (!data.connected?.length) {
+      el.innerHTML = '<div style="color:var(--text-dim);font-size:13px;margin-bottom:12px">No services connected yet.</div>';
+      return;
+    }
+
+    el.innerHTML = data.connected.map(s => `
+      <div class="connector-item">
+        <div class="connector-name">${s}</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="connector-status">active</span>
+          <button class="icon-btn" onclick="disconnectService('${s}')" style="width:28px;height:28px;font-size:12px" title="Disconnect">✕</button>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) {
+    document.getElementById('connectorList').innerHTML =
+      '<div style="color:var(--text-dim);font-size:13px">API offline</div>';
+  }
+}
+
+function promptConnect() {
+  const svc = prompt('Which service? (e.g. notion, slack, github, spotify...)');
+  if (!svc) return;
+  switchTab('chat');
+  sendMessage(`connect ${svc}`);
+}
+
+async function disconnectService(svc) {
+  if (!confirm(`Disconnect ${svc}?`)) return;
+  try {
+    await fetch(`${API}/connect/${svc}`, {method:'DELETE'});
+    toast(`${svc} disconnected`, 'success');
+    loadConnectors();
+  } catch(e) { toast('Failed to disconnect', 'error'); }
+}
+
+// ── Status Panel ──────────────────────────────────────────────────────────────
+async function loadStatus() {
+  try {
+    const res  = await fetch(`${API}/status`);
+    const data = await res.json();
+
+    document.getElementById('userName').textContent    = data.user || '—';
+    document.getElementById('ollamaStatus').textContent = data.models?.ollama_up ? '✓ online' : '✗ offline';
+    document.getElementById('ollamaStatus').style.color = data.models?.ollama_up ? 'var(--accent)' : 'var(--red)';
+
+    const models = data.models || {};
+    document.getElementById('modelCards').innerHTML = `
+      <div class="model-card">
+        <div class="model-badge">EVERYDAY (Tier 2)</div>
+        <div class="model-name">${models.current_small || '—'}</div>
+        <div class="model-meta"><span>local / cheap</span></div>
+      </div>
+      <div class="model-card">
+        <div class="model-badge">COMPLEX (Tier 3)</div>
+        <div class="model-name">${models.current_large || '—'}</div>
+        <div class="model-meta"><span>full reasoning</span></div>
+      </div>
+    `;
+
+    // Model switch pills
+    const pills = ['phi3','mistral','sonnet','haiku','gpt4o','gemini-flash'];
+    document.getElementById('modelPills').innerHTML = pills.map(m => `
+      <button onclick="switchModel('${m}')" style="
+        background:var(--surface2);border:1px solid var(--border);
+        color:var(--text-mid);padding:6px 12px;border-radius:20px;
+        cursor:pointer;font-family:var(--font);font-size:12px;font-weight:600;
+        transition:all 0.15s;
+      " onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'"
+         onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-mid)'"
+      >${m}</button>
+    `).join('');
+
+  } catch(e) {
+    document.getElementById('modelCards').innerHTML =
+      '<div style="color:var(--text-dim);font-size:13px">API offline — start with: python api.py</div>';
+  }
+}
+
+async function switchModel(model) {
+  try {
+    const res  = await fetch(`${API}/model/switch`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({model}),
+    });
+    const data = await res.json();
+    toast(data.result, 'success');
+    loadStatus();
+  } catch(e) { toast('Failed to switch model', 'error'); }
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ'}</span> ${msg}`;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function checkStatus() {
+  try {
+    const res = await fetch(`${API}/status`, {signal: AbortSignal.timeout(3000)});
+    if (res.ok) {
+      const data = await res.json();
+      document.getElementById('statusDot').className = 'status-dot';
+      document.getElementById('userName').textContent = data.user || '—';
+    }
+  } catch(e) {
+    document.getElementById('statusDot').className = 'status-dot offline';
+  }
+}
+
+// Focus input on load
+window.addEventListener('load', () => {
+  checkStatus();
+  document.getElementById('input').focus();
+  statusInterval = setInterval(checkStatus, 10000);
+});
+</script>
+</body>
+</html>

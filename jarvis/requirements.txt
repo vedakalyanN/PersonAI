@@ -1,0 +1,38 @@
+# JARVIS — Full Requirements (Phase 1+2+3)
+
+# ── Core ──────────────────────────────────────────────────
+anthropic>=0.25.0
+httpx>=0.27.0
+apscheduler>=3.10.0
+python-dotenv>=1.0.0
+
+# ── Phase 2: Voice ────────────────────────────────────────
+# STT
+openai-whisper           # local Whisper STT (pip install openai-whisper)
+SpeechRecognition        # fallback STT
+webrtcvad-wheels         # voice activity detection
+
+# TTS
+pyttsx3                  # offline TTS (works everywhere)
+# kokoro-tts             # neural TTS (pip install kokoro)
+# sounddevice            # needed by kokoro
+
+# Audio capture
+# pyaudio                # mic input (brew install portaudio && pip install pyaudio)
+
+# Wake word
+# pvporcupine            # Porcupine wake word (needs API key from picovoice.ai)
+
+# ── Phase 3: Tools ────────────────────────────────────────
+# Google
+google-auth>=2.0.0
+google-auth-oauthlib>=1.0.0
+google-auth-httplib2>=0.2.0
+google-api-python-client>=2.0.0
+
+# Browser automation
+playwright               # pip install playwright && playwright install chromium
+# agent-browser          # npm install -g agent-browser (Vercel agent browser)
+
+# ── Dev ───────────────────────────────────────────────────
+python-dotenv>=1.0.0
